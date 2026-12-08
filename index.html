@@ -1,1 +1,190 @@
-index.html.
+
+<!
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC 15-Min Dashboard</title>
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #f5a623; }
+.card {
+  background: #1d293b;
+  padding: 22px;
+  margin: 18px auto;
+  border-radius: 14px;
+  max-width: 420px;
+}
+.price {
+  font-size: 34px;
+  font-weight: bold;
+  margin: 12px;
+}
+.label { color: #aab6c8; }
+#connection { color: #ffcc66; }
+#timer { font-size: 30px; font-weight: bold; }
+.warning { color: #ffcc66; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>₿ BTC 15-Min Dashboard</h1>
+<div class="card">
+  <div class="label">Bitcoin price (Coinbase BTC/USD)</div>
+  <div class="price" id="price">Connecting...</div>
+  <div id="connection">Connecting to live data...</div>
+</div>
+<div class="card">
+  <div class="label">15-minute countdown</div>
+  <div id="timer">15:00</div>
+</div>
+<div class="card">
+  <div class="label">Trading signal</div>
+  <h2 id="signal">Not active yet</h2>
+  <div class="warning">No UP or DOWN prediction is being made.</div>
+</div>
+<p class="warning">
+Coinbase BTC/USD spot price may differ from the official
+settlement reference used by Kalshi. Check each contract's rules.
+</p>
+<script>
+const priceElement = document.getElementById("price");
+const connectionElement = document.getElementById("connection");
+let socket;
+
+function connect() {
+  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+
+  socket.onopen = () => {
+    connectionElement.textContent = "Live connection";
+    connectionElement.style.color = "#55dd88";
+    socket.send(JSON.stringify({
+      type: "subscribe",
+      product_ids: ["BTC-USD"],
+      channels: ["ticker"]
+    }));
+  };
+
+  socket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === "ticker" && data.price) {
+      priceElement.textContent = "$" +
+        Number(data.price).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+    }
+  };
+
+  socket.onclose = () => {
+    connectionElement.textContent = "Reconnecting...";
+    setTimeout(connect, 3000);
+  };
+
+  socket.onerror = () => {
+    connectionElement.textContent = "Connection issue";
+  };
+}
+
+function updateTimer() {
+  const remaining = 900000 - (Date.now() % 900000);
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  document.getElementById("timer").textContent =
+    String(minutes).padStart(2, "0") + ":" +
+    String(seconds).padStart(2, "0");
+}
+
+connect();
+updateTimer();
+setInterval(updateTimer, 1000);
+</script>
+</body>
+</html>
+b6c8; }
+#connection { color: #ffcc66; }
+#timer { font-size: 30px; font-weight: bold; }
+.warning { color: #ffcc66; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>₿ BTC 15-Min Dashboard</h1>
+<div class="card">
+  <div class="label">Bitcoin price (Coinbase BTC/USD)</div>
+  <div class="price" id="price">Connecting...</div>
+  <div id="connection">Connecting to live data...</div>
+</div>
+<div class="card">
+  <div class="label">15-minute countdown</div>
+  <div id="timer">15:00</div>
+</div>
+<div class="card">
+  <div class="label">Trading signal</div>
+  <h2 id="signal">Not active yet</h2>
+  <div class="warning">No UP or DOWN prediction is being made.</div>
+</div>
+<p class="warning">
+Coinbase BTC/USD spot price may differ from the official
+settlement reference used by Kalshi. Check each contract's rules.
+</p>
+<script>
+const priceElement = document.getElementById("price");
+const connectionElement = document.getElementById("connection");
+let socket;
+
+function connect() {
+  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+
+  socket.onopen = () => {
+    connectionElement.textContent = "Live connection";
+    connectionElement.style.color = "#55dd88";
+    socket.send(JSON.stringify({
+      type: "subscribe",
+      product_ids: ["BTC-USD"],
+      channels: ["ticker"]
+    }));
+  };
+
+  socket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === "ticker" && data.price) {
+      priceElement.textContent = "$" +
+        Number(data.price).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+    }
+  };
+
+  socket.onclose = () => {
+    connectionElement.textContent = "Reconnecting...";
+    setTimeout(connect, 3000);
+  };
+
+  socket.onerror = () => {
+    connectionElement.textContent = "Connection issue";
+  };
+}
+
+function updateTimer() {
+  const remaining = 900000 - (Date.now() % 900000);
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  document.getElementById("timer").textContent =
+    String(minutes).padStart(2, "0") + ":" +
+    String(seconds).padStart(2, "0");
+}
+
+connect();
+updateTimer();
+setInterval(updateTimer, 1000);
+</script>
+</body>
+</html>
