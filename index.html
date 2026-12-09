@@ -4,354 +4,149 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC Advanced Dashboard</title>
+<title>Kalshi BTC 15-Min Analyzer</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#0b1020;color:#edf2ff;font-family:Arial,sans-serif}
-h1{font-size:23px;margin:4px 0 18px}
-h2{font-size:17px;margin:0 0 14px}
-.card{background:#151d32;border:1px solid #293550;border-radius:13px;padding:16px;margin-bottom:14px}
-.muted{color:#9eabc3;font-size:13px}
-.price{font-size:30px;font-weight:bold;margin:8px 0}
-.green{color:#35d69a}.red{color:#ff687d}.yellow{color:#ffd166}
-.signal{font-size:25px;font-weight:bold;margin:8px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.metric{background:#0e1629;border-radius:9px;padding:12px}
-.metric strong{display:block;font-size:18px;margin-top:7px;overflow-wrap:anywhere}
-canvas{width:100%;height:220px;display:block}
-.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #293550;font-size:13px}
-.row:last-child{border:0}
-button{background:#293550;color:white;border:0;border-radius:8px;padding:10px 13px}
-.small{font-size:12px;color:#9eabc3;line-height:1.5}
+body{
+  margin:0;padding:20px;background:#10141d;color:#fff;
+  font-family:Arial,sans-serif
+}
+.container{max-width:600px;margin:auto}
+h1{font-size:25px;margin-bottom:5px}
+.sub{color:#9ba7ba;margin-bottom:22px}
+.card{
+  background:#1b2331;border:1px solid #303b4e;
+  border-radius:14px;padding:18px;margin-bottom:15px
+}
+label{display:block;color:#b9c5d6;margin:14px 0 7px}
+input{
+  width:100%;padding:14px;border-radius:8px;
+  border:1px solid #46536a;background:#101722;
+  color:white;font-size:18px
+}
+button{
+  width:100%;padding:15px;border:0;border-radius:9px;
+  background:#26c281;color:#07140e;font-size:17px;
+  font-weight:bold;margin-top:17px
+}
+.price{font-size:32px;font-weight:bold;margin:8px 0}
+.result{font-size:25px;font-weight:bold;margin-top:12px}
+.muted{color:#9ba7ba;font-size:13px;line-height:1.5}
+.green{color:#35d995}
+.red{color:#ff7070}
+.yellow{color:#ffd166}
 </style>
 </head>
 <body>
+<div class="container">
 
-<h1>₿ BTC Advanced Dashboard</h1>
+<h1>₿ Kalshi BTC 15-Min Analyzer</h1>
+<div class="sub">Bitcoin target-price contract tracker</div>
 
 <div class="card">
-  <div class="muted">Bitcoin Price (Coinbase BTC/USD)</div>
-  <div class="price" id="price">Connecting...</div>
-  <div id="connection" class="yellow">Connecting to Coinbase...</div>
-  <div class="muted" style="margin-top:16px">15-Minute Countdown</div>
-  <div class="price" id="countdown">--:--</div>
+  <div class="muted">KALSHI MARKET TARGET</div>
+  <div class="price" id="targetDisplay">$47,419.69</div>
+  <label>Enter your market target ($)</label>
+  <input id="target" type="number" step="0.01" value="47419.69">
 </div>
 
 <div class="card">
-  <div class="muted">ADVANCED TRADING SIGNAL</div>
-  <div class="signal yellow" id="signal">COLLECTING DATA</div>
-  <div id="reason" class="muted">Waiting for market data...</div>
+  <h3>CF Benchmarks price data</h3>
+  <p class="muted">Enter the official CF Benchmarks 60-second average when available.</p>
+
+  <label>Current / latest 60-second average ($)</label>
+  <input id="current" type="number" step="0.01" placeholder="Enter index average">
+
+  <label>Expiration 60-second average ($)</label>
+  <input id="final" type="number" step="0.01" placeholder="Enter at settlement">
+  
+  <button onclick="analyze()">CHECK MARKET</button>
+
+  <div class="result" id="result">WAITING FOR DATA</div>
+  <p class="muted" id="explanation">Enter the official index average to compare it with the target.</p>
 </div>
 
 <div class="card">
-  <h2>Technical Analysis</h2>
-  <div class="grid">
-    <div class="metric"><span class="muted">EMA 9</span><strong id="ema9">--</strong></div>
-    <div class="metric"><span class="muted">EMA 21</span><strong id="ema21">--</strong></div>
-    <div class="metric"><span class="muted">5-Min Momentum</span><strong id="momentum">--</strong></div>
-    <div class="metric"><span class="muted">Volatility</span><strong id="volatility">--</strong></div>
-  </div>
-  <p class="muted" id="candleCount" style="margin-bottom:0">1-Min Candles: 0 / 21</p>
+  <h3>15-minute market timer</h3>
+  <label>Market expiration time (your local time)</label>
+  <input id="expiry" type="datetime-local">
+  <div class="price" id="timer">--:--</div>
+  <p class="muted">Set the expiration time shown in Kalshi.</p>
 </div>
 
 <div class="card">
-  <h2>Live BTC Candlestick Chart</h2>
-  <canvas id="chart"></canvas>
-  <div class="small">One-minute candles are built from live Coinbase ticker updates. The chart shows the latest 60 candles.</div>
+  <h3>Important</h3>
+  <p class="muted">
+    This dashboard does not connect to the official CF Benchmarks feed or Kalshi.
+    Enter verified index data manually. A current price is not a prediction of
+    the final settlement value. The final result must follow the exact market rules.
+    Do not use this as a real-money trading signal.
+  </p>
 </div>
 
-<div class="card">
-  <h2>15-Minute Signal Results</h2>
-  <div class="grid">
-    <div class="metric"><span class="muted">Completed</span><strong id="completed">0</strong></div>
-    <div class="metric"><span class="muted">Wins</span><strong id="wins" class="green">0</strong></div>
-    <div class="metric"><span class="muted">Losses</span><strong id="losses" class="red">0</strong></div>
-    <div class="metric"><span class="muted">Win Rate</span><strong id="winrate">--</strong></div>
-  </div>
-  <p class="small">A signal is evaluated against the BTC price approximately 15 minutes after its entry. WAIT signals are not counted. This is experimental paper tracking, not actual trades.</p>
-</div>
-
-<div class="card">
-  <h2>Signal History</h2>
-  <div id="history" class="muted">No signals recorded yet.</div>
-  <button onclick="clearHistory()" style="margin-top:12px">Clear signal history</button>
-</div>
-
-<div class="card small">
-  Experimental technical indicators only. Not financial advice. Signals are not guaranteed predictions. Keep this page open to receive live updates.
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
-const STORAGE_KEY = "btc_advanced_dashboard_v2";
+const targetInput=document.getElementById("target");
 
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch(e) {}
-
-let candles = Array.isArray(saved.candles) ? saved.candles : [];
-let signals = Array.isArray(saved.signals) ? saved.signals : [];
-let currentCandle = null;
-let currentPrice = null;
-let socket = null;
-let reconnectTimer = null;
-
-function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      candles: candles.slice(-500),
-      signals: signals.slice(-100)
-    }));
-  } catch(e) {}
+function money(n){
+ return Number(n).toLocaleString("en-US",{
+  style:"currency",currency:"USD"
+ });
 }
 
-function money(n) {
-  return "$" + Number(n).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+targetInput.addEventListener("input",()=>{
+ document.getElementById("targetDisplay").textContent=
+  money(Number(targetInput.value)||0);
+});
+
+function analyze(){
+ const target=Number(document.getElementById("target").value);
+ const current=document.getElementById("current").value;
+ const final=document.getElementById("final").value;
+ const result=document.getElementById("result");
+ const explanation=document.getElementById("explanation");
+
+ if(!target||current===""){
+  result.textContent="WAITING FOR DATA";
+  explanation.textContent="Enter a target and official index average.";
+  return;
+ }
+
+ const price=Number(current);
+ const difference=price-target;
+
+ if(final!==""){
+  const finalPrice=Number(final);
+  result.textContent=finalPrice>target?"ABOVE TARGET":"AT OR BELOW TARGET";
+  result.className="result "+(finalPrice>target?"green":"red");
+  explanation.textContent=
+   "Final average: "+money(finalPrice)+
+   ". Difference from target: "+money(finalPrice-target)+
+   ". Check the exact contract wording for the payout.";
+ }else{
+  result.textContent=price>target?"CURRENTLY ABOVE":"CURRENTLY AT OR BELOW";
+  result.className="result "+(price>target?"green":"yellow");
+  explanation.textContent=
+   "Current difference: "+money(difference)+
+   ". This is not a prediction of the expiration result.";
+ }
 }
 
-function ema(values, period) {
-  if (values.length < period) return null;
-  const k = 2 / (period + 1);
-  let result = values[0];
-  for (let i = 1; i < values.length; i++) {
-    result = values[i] * k + result * (1 - k);
-  }
-  return result;
+function updateTimer(){
+ const value=document.getElementById("expiry").value;
+ if(!value){
+  document.getElementById("timer").textContent="--:--";
+  return;
+ }
+ const seconds=Math.max(0,Math.floor((new Date(value).getTime()-Date.now())/1000));
+ const m=Math.floor(seconds/60);
+ const s=seconds%60;
+ document.getElementById("timer").textContent=
+  String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
 }
-
-function getAnalysis() {
-  if (candles.length < 21) return null;
-  const closes = candles.map(c => c.close);
-  const e9 = ema(closes.slice(-30), 9);
-  const e21 = ema(closes.slice(-50), 21);
-  const old = closes[closes.length - 6];
-  const latest = closes[closes.length - 1];
-  const momentum = ((latest / old) - 1) * 100;
-
-  const returns = [];
-  for (let i = Math.max(1, closes.length - 10); i < closes.length; i++) {
-    returns.push(Math.abs((closes[i] / closes[i-1] - 1) * 100));
-  }
-  const volatility = returns.reduce((a,b) => a+b, 0) / returns.length;
-
-  let direction = "WAIT";
-  let reason = "Mixed or insufficient market conditions.";
-  if (e9 > e21 && momentum > 0) {
-    direction = "UP";
-    reason = "EMA 9 above EMA 21 and positive momentum.";
-  } else if (e9 < e21 && momentum < 0) {
-    direction = "DOWN";
-    reason = "EMA 9 below EMA 21 and negative momentum.";
-  }
-  return {e9,e21,momentum,volatility,direction,reason};
-}
-
-function recordSignal(a, price, time) {
-  const last = signals[0];
-  // Record a changed signal, or refresh the same direction every 15 minutes.
-  if (last && last.direction === a.direction && time - last.time < 15*60*1000) return;
-
-  signals.unshift({
-    direction: a.direction,
-    entry: price,
-    time,
-    due: time + 15*60*1000,
-    result: a.direction === "WAIT" ? "not counted" : "pending",
-    exit: null
-  });
-  signals = signals.slice(0,100);
-  saveData();
-  renderHistory();
-}
-
-function updateResults() {
-  const now = Date.now();
-  for (const s of signals) {
-    if (s.result !== "pending" || s.direction === "WAIT") continue;
-    const exitCandle = candles.find(c => c.time >= s.due);
-    if (!exitCandle) continue;
-    s.exit = exitCandle.close;
-    if (s.direction === "UP") {
-      s.result = s.exit > s.entry ? "win" : s.exit < s.entry ? "loss" : "flat";
-    } else {
-      s.result = s.exit < s.entry ? "win" : s.exit > s.entry ? "loss" : "flat";
-    }
-  }
-  saveData();
-  renderResults();
-}
-
-function renderResults() {
-  const finished = signals.filter(s => ["win","loss","flat"].includes(s.result));
-  const wins = finished.filter(s => s.result === "win").length;
-  const losses = finished.filter(s => s.result === "loss").length;
-  const counted = wins + losses;
-  $("completed").textContent = finished.length;
-  $("wins").textContent = wins;
-  $("losses").textContent = losses;
-  $("winrate").textContent = counted ? (wins/counted*100).toFixed(1)+"%" : "--";
-}
-
-function renderHistory() {
-  if (!signals.length) {
-    $("history").textContent = "No signals recorded yet.";
-    return;
-  }
-  $("history").innerHTML = signals.slice(0,20).map(s => {
-    const d = new Date(s.time).toLocaleString();
-    const color = s.direction === "UP" ? "green" : s.direction === "DOWN" ? "red" : "yellow";
-    return `<div class="row"><div><b class="${color}">${s.direction}</b><br>${d}<br>Entry: ${money(s.entry)}</div><div style="text-align:right"><b>${s.result.toUpperCase()}</b>${s.exit ? "<br>Exit: "+money(s.exit) : ""}</div></div>`;
-  }).join("");
-}
-
-function drawChart() {
-  const canvas = $("chart");
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width) return;
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = rect.width * ratio;
-  canvas.height = 220 * ratio;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(ratio, ratio);
-  ctx.clearRect(0,0,rect.width,220);
-
-  const data = candles.slice(-60);
-  if (!data.length) {
-    ctx.fillStyle = "#9eabc3";
-    ctx.fillText("Waiting for candle data...",12,30);
-    return;
-  }
-  const min = Math.min(...data.map(c => c.low));
-  const max = Math.max(...data.map(c => c.high));
-  const range = max-min || 1;
-  const top = 12, bottom = 195;
-  const y = p => bottom - ((p-min)/range)*(bottom-top);
-  ctx.strokeStyle = "#293550";
-  ctx.beginPath(); ctx.moveTo(0,bottom); ctx.lineTo(rect.width,bottom); ctx.stroke();
-
-  const step = rect.width/data.length;
-  const bodyWidth = Math.max(2,step*0.58);
-  data.forEach((c,i) => {
-    const x = i*step + step/2;
-    const up = c.close >= c.open;
-    ctx.strokeStyle = up ? "#35d69a" : "#ff687d";
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.beginPath();
-    ctx.moveTo(x,y(c.high)); ctx.lineTo(x,y(c.low)); ctx.stroke();
-    const topBody = Math.min(y(c.open),y(c.close));
-    const height = Math.max(1,Math.abs(y(c.open)-y(c.close)));
-    ctx.fillRect(x-bodyWidth/2,topBody,bodyWidth,height);
-  });
-  ctx.fillStyle = "#9eabc3";
-  ctx.font = "11px Arial";
-  ctx.fillText(money(max),5,11);
-  ctx.fillText(money(min),5,216);
-}
-
-function updateIndicators() {
-  const a = getAnalysis();
-  $("candleCount").textContent = `1-Min Candles: ${candles.length} / 21`;
-  if (!a) {
-    $("signal").textContent = "COLLECTING DATA";
-    $("signal").className = "signal yellow";
-    $("reason").textContent = "Waiting for 21 completed one-minute candles...";
-    return;
-  }
-  $("ema9").textContent = money(a.e9);
-  $("ema21").textContent = money(a.e21);
-  $("momentum").textContent = (a.momentum > 0 ? "+" : "") + a.momentum.toFixed(4) + "%";
-  $("volatility").textContent = a.volatility.toFixed(4) + "%";
-  $("signal").textContent = a.direction;
-  $("signal").className = "signal " + (a.direction === "UP" ? "green" : a.direction === "DOWN" ? "red" : "yellow");
-  $("reason").textContent = a.reason;
-}
-
-function handlePrice(price) {
-  if (!Number.isFinite(price) || price <= 0) return;
-  currentPrice = price;
-  $("price").textContent = money(price);
-
-  const now = Date.now();
-  const minute = Math.floor(now/60000)*60000;
-
-  if (!currentCandle || currentCandle.time !== minute) {
-    if (currentCandle) {
-      candles.push(currentCandle);
-      candles = candles.slice(-500);
-      const a = getAnalysis();
-      if (a) recordSignal(a, currentCandle.close, currentCandle.time);
-      saveData();
-      updateIndicators();
-      updateResults();
-      drawChart();
-    }
-    currentCandle = {time:minute, open:price, high:price, low:price, close:price};
-  } else {
-    currentCandle.high = Math.max(currentCandle.high,price);
-    currentCandle.low = Math.min(currentCandle.low,price);
-    currentCandle.close = price;
-  }
-  drawChart();
-}
-
-function connect() {
-  clearTimeout(reconnectTimer);
-  $("connection").textContent = "Connecting to Coinbase...";
-  $("connection").className = "yellow";
-
-  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
-  socket.onopen = () => {
-    $("connection").textContent = "Live connection";
-    $("connection").className = "green";
-    socket.send(JSON.stringify({
-      type:"subscribe",
-      product_ids:["BTC-USD"],
-      channels:["ticker"]
-    }));
-  };
-  socket.onmessage = event => {
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.type === "ticker" && msg.product_id === "BTC-USD") {
-        handlePrice(Number(msg.price));
-      }
-    } catch(e) {}
-  };
-  socket.onerror = () => socket.close();
-  socket.onclose = () => {
-    $("connection").textContent = "Disconnected — reconnecting...";
-    $("connection").className = "red";
-    reconnectTimer = setTimeout(connect,3000);
-  };
-}
-
-function updateClock() {
-  const now = Date.now();
-  const remaining = 15*60*1000 - (now % (15*60*1000));
-  const mins = Math.floor(remaining/60000);
-  const secs = Math.floor((remaining%60000)/1000);
-  $("countdown").textContent = String(mins).padStart(2,"0")+":"+String(secs).padStart(2,"0");
-}
-
-function clearHistory() {
-  if (!confirm("Clear saved signal history and results?")) return;
-  signals = [];
-  saveData();
-  renderHistory();
-  renderResults();
-}
-
-renderHistory();
-renderResults();
-updateIndicators();
-drawChart();
-connect();
-setInterval(updateClock,1000);
-setInterval(updateResults,10000);
-window.addEventListener("resize",drawChart);
-updateClock();
+setInterval(updateTimer,1000);
+updateTimer();
 </script>
 </body>
 </html>
