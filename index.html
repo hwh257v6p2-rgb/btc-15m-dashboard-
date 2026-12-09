@@ -4,33 +4,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC Advanced 15-Min Dashboard</title>
+<title>BTC Advanced Dashboard</title>
 <style>
-body {
-  margin: 0;
-  padding: 20px;
-  background: #101827;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-}
-h1 { color: #f5a623; }
-.card {
-  background: #1d293b;
-  padding: 22px;
-  margin: 18px auto;
-  border-radius: 14px;
-  max-width: 420px;
-}
-.price { font-size: 34px; font-weight: bold; margin: 12px; }
-.label { color: #aab6c8; }
-#connection { color: #ffcc66; }
-#timer { font-size: 30px; font-weight: bold; }
-#signal { font-size: 28px; }
-.warning { color: #ffcc66; font-size: 13px; }
-.stat { margin: 12px; font-size: 17px; }
-.green { color: #55dd88; }
-.red { color: #ff6868; }
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#0b1020;color:#edf2ff;font-family:Arial,sans-serif}
+h1{font-size:23px;margin:4px 0 18px}
+h2{font-size:17px;margin:0 0 14px}
+.card{background:#151d32;border:1px solid #293550;border-radius:13px;padding:16px;margin-bottom:14px}
+.muted{color:#9eabc3;font-size:13px}
+.price{font-size:30px;font-weight:bold;margin:8px 0}
+.green{color:#35d69a}.red{color:#ff687d}.yellow{color:#ffd166}
+.signal{font-size:25px;font-weight:bold;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.metric{background:#0e1629;border-radius:9px;padding:12px}
+.metric strong{display:block;font-size:18px;margin-top:7px;overflow-wrap:anywhere}
+canvas{width:100%;height:220px;display:block}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #293550;font-size:13px}
+.row:last-child{border:0}
+button{background:#293550;color:white;border:0;border-radius:8px;padding:10px 13px}
+.small{font-size:12px;color:#9eabc3;line-height:1.5}
 </style>
 </head>
 <body>
@@ -38,193 +30,328 @@ h1 { color: #f5a623; }
 <h1>₿ BTC Advanced Dashboard</h1>
 
 <div class="card">
-  <div class="label">Bitcoin Price (Coinbase BTC/USD)</div>
+  <div class="muted">Bitcoin Price (Coinbase BTC/USD)</div>
   <div class="price" id="price">Connecting...</div>
-  <div id="connection">Connecting to live data...</div>
+  <div id="connection" class="yellow">Connecting to Coinbase...</div>
+  <div class="muted" style="margin-top:16px">15-Minute Countdown</div>
+  <div class="price" id="countdown">--:--</div>
 </div>
 
 <div class="card">
-  <div class="label">15-Minute Countdown</div>
-  <div id="timer">15:00</div>
+  <div class="muted">ADVANCED TRADING SIGNAL</div>
+  <div class="signal yellow" id="signal">COLLECTING DATA</div>
+  <div id="reason" class="muted">Waiting for market data...</div>
 </div>
 
 <div class="card">
-  <div class="label">ADVANCED TRADING SIGNAL</div>
-  <h2 id="signal">COLLECTING DATA</h2>
-  <div id="reason">Waiting for market data...</div>
+  <h2>Technical Analysis</h2>
+  <div class="grid">
+    <div class="metric"><span class="muted">EMA 9</span><strong id="ema9">--</strong></div>
+    <div class="metric"><span class="muted">EMA 21</span><strong id="ema21">--</strong></div>
+    <div class="metric"><span class="muted">5-Min Momentum</span><strong id="momentum">--</strong></div>
+    <div class="metric"><span class="muted">Volatility</span><strong id="volatility">--</strong></div>
+  </div>
+  <p class="muted" id="candleCount" style="margin-bottom:0">1-Min Candles: 0 / 21</p>
 </div>
 
 <div class="card">
-  <h3>Technical Analysis</h3>
-  <div class="stat">EMA 9: <span id="ema9">--</span></div>
-  <div class="stat">EMA 21: <span id="ema21">--</span></div>
-  <div class="stat">5-Min Momentum: <span id="momentum">--</span></div>
-  <div class="stat">Volatility: <span id="volatility">--</span></div>
-  <div class="stat">1-Min Candles: <span id="samples">0 / 21</span></div>
+  <h2>Live BTC Candlestick Chart</h2>
+  <canvas id="chart"></canvas>
+  <div class="small">One-minute candles are built from live Coinbase ticker updates. The chart shows the latest 60 candles.</div>
 </div>
 
-<p class="warning">
-Experimental technical indicators only. Not guaranteed to predict future prices.
-</p>
+<div class="card">
+  <h2>15-Minute Signal Results</h2>
+  <div class="grid">
+    <div class="metric"><span class="muted">Completed</span><strong id="completed">0</strong></div>
+    <div class="metric"><span class="muted">Wins</span><strong id="wins" class="green">0</strong></div>
+    <div class="metric"><span class="muted">Losses</span><strong id="losses" class="red">0</strong></div>
+    <div class="metric"><span class="muted">Win Rate</span><strong id="winrate">--</strong></div>
+  </div>
+  <p class="small">A signal is evaluated against the BTC price approximately 15 minutes after its entry. WAIT signals are not counted. This is experimental paper tracking, not actual trades.</p>
+</div>
+
+<div class="card">
+  <h2>Signal History</h2>
+  <div id="history" class="muted">No signals recorded yet.</div>
+  <button onclick="clearHistory()" style="margin-top:12px">Clear signal history</button>
+</div>
+
+<div class="card small">
+  Experimental technical indicators only. Not financial advice. Signals are not guaranteed predictions. Keep this page open to receive live updates.
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
+const STORAGE_KEY = "btc_advanced_dashboard_v2";
 
-let socket;
-let latestPrice = null;
-let minuteBucket = null;
-let candles = [];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch(e) {}
 
-function connect() {
-  socket = new WebSocket(
-    "wss://ws-feed.exchange.coinbase.com"
-  );
+let candles = Array.isArray(saved.candles) ? saved.candles : [];
+let signals = Array.isArray(saved.signals) ? saved.signals : [];
+let currentCandle = null;
+let currentPrice = null;
+let socket = null;
+let reconnectTimer = null;
 
-  socket.onopen = () => {
-    $("connection").textContent = "Live connection";
-    $("connection").style.color = "#55dd88";
-
-    socket.send(JSON.stringify({
-      type: "subscribe",
-      product_ids: ["BTC-USD"],
-      channels: ["ticker"]
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      candles: candles.slice(-500),
+      signals: signals.slice(-100)
     }));
-  };
-
-  socket.onmessage = event => {
-    const data = JSON.parse(event.data);
-
-    if (data.type !== "ticker" || !data.price) return;
-
-    latestPrice = Number(data.price);
-
-    $("price").textContent =
-      "$" + latestPrice.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-
-    recordPrice();
-  };
-
-  socket.onclose = () => {
-    $("connection").textContent = "Reconnecting...";
-    setTimeout(connect, 3000);
-  };
-
-  socket.onerror = () => {
-    $("connection").textContent = "Connection issue";
-  };
+  } catch(e) {}
 }
 
-function recordPrice() {
-  if (!latestPrice) return;
-
-  const bucket = Math.floor(Date.now() / 60000);
-
-  if (minuteBucket === null) {
-    minuteBucket = bucket;
-    return;
-  }
-
-  if (bucket !== minuteBucket) {
-    candles.push(latestPrice);
-
-    if (candles.length > 100) candles.shift();
-
-    minuteBucket = bucket;
-    analyze();
-  }
+function money(n) {
+  return "$" + Number(n).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 }
 
-function calculateEMA(values, period) {
+function ema(values, period) {
   if (values.length < period) return null;
-
-  const multiplier = 2 / (period + 1);
-  let ema = values.slice(0, period)
-    .reduce((a, b) => a + b, 0) / period;
-
-  for (let i = period; i < values.length; i++) {
-    ema = values[i] * multiplier +
-          ema * (1 - multiplier);
+  const k = 2 / (period + 1);
+  let result = values[0];
+  for (let i = 1; i < values.length; i++) {
+    result = values[i] * k + result * (1 - k);
   }
-
-  return ema;
+  return result;
 }
 
-function analyze() {
-  $("samples").textContent =
-    Math.min(candles.length, 21) + " / 21";
-
-  if (candles.length < 21) {
-    $("signal").textContent = "COLLECTING DATA";
-    $("reason").textContent =
-      "Need 21 one-minute price samples before analysis.";
-    return;
-  }
-
-  const ema9 = calculateEMA(candles, 9);
-  const ema21 = calculateEMA(candles, 21);
-
-  const oldPrice = candles[candles.length - 6];
-  const currentPrice = candles[candles.length - 1];
-
-  const momentum =
-    ((currentPrice - oldPrice) / oldPrice) * 100;
+function getAnalysis() {
+  if (candles.length < 21) return null;
+  const closes = candles.map(c => c.close);
+  const e9 = ema(closes.slice(-30), 9);
+  const e21 = ema(closes.slice(-50), 21);
+  const old = closes[closes.length - 6];
+  const latest = closes[closes.length - 1];
+  const momentum = ((latest / old) - 1) * 100;
 
   const returns = [];
-
-  for (let i = candles.length - 14; i < candles.length; i++) {
-    returns.push(
-      Math.abs((candles[i] - candles[i - 1]) /
-      candles[i - 1]) * 100
-    );
+  for (let i = Math.max(1, closes.length - 10); i < closes.length; i++) {
+    returns.push(Math.abs((closes[i] / closes[i-1] - 1) * 100));
   }
+  const volatility = returns.reduce((a,b) => a+b, 0) / returns.length;
 
-  const volatility =
-    returns.reduce((a, b) => a + b, 0) / returns.length;
-
-  $("ema9").textContent = "$" + ema9.toFixed(2);
-  $("ema21").textContent = "$" + ema21.toFixed(2);
-  $("momentum").textContent = momentum.toFixed(4) + "%";
-  $("volatility").textContent = volatility.toFixed(4) + "%";
-
-  let signal = "WAIT";
+  let direction = "WAIT";
   let reason = "Mixed or insufficient market conditions.";
-
-  if (volatility > 0.25) {
-    reason = "Volatility is elevated. Avoid a directional signal.";
-  } else if (ema9 > ema21 && momentum > 0.03) {
-    signal = "UP";
+  if (e9 > e21 && momentum > 0) {
+    direction = "UP";
     reason = "EMA 9 above EMA 21 and positive momentum.";
-  } else if (ema9 < ema21 && momentum < -0.03) {
-    signal = "DOWN";
+  } else if (e9 < e21 && momentum < 0) {
+    direction = "DOWN";
     reason = "EMA 9 below EMA 21 and negative momentum.";
   }
-
-  $("signal").textContent = signal;
-  $("signal").className =
-    signal === "UP" ? "green" :
-    signal === "DOWN" ? "red" : "";
-
-  $("reason").textContent = reason;
+  return {e9,e21,momentum,volatility,direction,reason};
 }
 
-function updateTimer() {
-  const remaining = 900000 - (Date.now() % 900000);
+function recordSignal(a, price, time) {
+  const last = signals[0];
+  // Record a changed signal, or refresh the same direction every 15 minutes.
+  if (last && last.direction === a.direction && time - last.time < 15*60*1000) return;
 
-  const minutes = Math.floor(remaining / 60000);
-  const seconds = Math.floor((remaining % 60000) / 1000);
-
-  $("timer").textContent =
-    String(minutes).padStart(2, "0") + ":" +
-    String(seconds).padStart(2, "0");
+  signals.unshift({
+    direction: a.direction,
+    entry: price,
+    time,
+    due: time + 15*60*1000,
+    result: a.direction === "WAIT" ? "not counted" : "pending",
+    exit: null
+  });
+  signals = signals.slice(0,100);
+  saveData();
+  renderHistory();
 }
 
+function updateResults() {
+  const now = Date.now();
+  for (const s of signals) {
+    if (s.result !== "pending" || s.direction === "WAIT") continue;
+    const exitCandle = candles.find(c => c.time >= s.due);
+    if (!exitCandle) continue;
+    s.exit = exitCandle.close;
+    if (s.direction === "UP") {
+      s.result = s.exit > s.entry ? "win" : s.exit < s.entry ? "loss" : "flat";
+    } else {
+      s.result = s.exit < s.entry ? "win" : s.exit > s.entry ? "loss" : "flat";
+    }
+  }
+  saveData();
+  renderResults();
+}
+
+function renderResults() {
+  const finished = signals.filter(s => ["win","loss","flat"].includes(s.result));
+  const wins = finished.filter(s => s.result === "win").length;
+  const losses = finished.filter(s => s.result === "loss").length;
+  const counted = wins + losses;
+  $("completed").textContent = finished.length;
+  $("wins").textContent = wins;
+  $("losses").textContent = losses;
+  $("winrate").textContent = counted ? (wins/counted*100).toFixed(1)+"%" : "--";
+}
+
+function renderHistory() {
+  if (!signals.length) {
+    $("history").textContent = "No signals recorded yet.";
+    return;
+  }
+  $("history").innerHTML = signals.slice(0,20).map(s => {
+    const d = new Date(s.time).toLocaleString();
+    const color = s.direction === "UP" ? "green" : s.direction === "DOWN" ? "red" : "yellow";
+    return `<div class="row"><div><b class="${color}">${s.direction}</b><br>${d}<br>Entry: ${money(s.entry)}</div><div style="text-align:right"><b>${s.result.toUpperCase()}</b>${s.exit ? "<br>Exit: "+money(s.exit) : ""}</div></div>`;
+  }).join("");
+}
+
+function drawChart() {
+  const canvas = $("chart");
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = rect.width * ratio;
+  canvas.height = 220 * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.clearRect(0,0,rect.width,220);
+
+  const data = candles.slice(-60);
+  if (!data.length) {
+    ctx.fillStyle = "#9eabc3";
+    ctx.fillText("Waiting for candle data...",12,30);
+    return;
+  }
+  const min = Math.min(...data.map(c => c.low));
+  const max = Math.max(...data.map(c => c.high));
+  const range = max-min || 1;
+  const top = 12, bottom = 195;
+  const y = p => bottom - ((p-min)/range)*(bottom-top);
+  ctx.strokeStyle = "#293550";
+  ctx.beginPath(); ctx.moveTo(0,bottom); ctx.lineTo(rect.width,bottom); ctx.stroke();
+
+  const step = rect.width/data.length;
+  const bodyWidth = Math.max(2,step*0.58);
+  data.forEach((c,i) => {
+    const x = i*step + step/2;
+    const up = c.close >= c.open;
+    ctx.strokeStyle = up ? "#35d69a" : "#ff687d";
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath();
+    ctx.moveTo(x,y(c.high)); ctx.lineTo(x,y(c.low)); ctx.stroke();
+    const topBody = Math.min(y(c.open),y(c.close));
+    const height = Math.max(1,Math.abs(y(c.open)-y(c.close)));
+    ctx.fillRect(x-bodyWidth/2,topBody,bodyWidth,height);
+  });
+  ctx.fillStyle = "#9eabc3";
+  ctx.font = "11px Arial";
+  ctx.fillText(money(max),5,11);
+  ctx.fillText(money(min),5,216);
+}
+
+function updateIndicators() {
+  const a = getAnalysis();
+  $("candleCount").textContent = `1-Min Candles: ${candles.length} / 21`;
+  if (!a) {
+    $("signal").textContent = "COLLECTING DATA";
+    $("signal").className = "signal yellow";
+    $("reason").textContent = "Waiting for 21 completed one-minute candles...";
+    return;
+  }
+  $("ema9").textContent = money(a.e9);
+  $("ema21").textContent = money(a.e21);
+  $("momentum").textContent = (a.momentum > 0 ? "+" : "") + a.momentum.toFixed(4) + "%";
+  $("volatility").textContent = a.volatility.toFixed(4) + "%";
+  $("signal").textContent = a.direction;
+  $("signal").className = "signal " + (a.direction === "UP" ? "green" : a.direction === "DOWN" ? "red" : "yellow");
+  $("reason").textContent = a.reason;
+}
+
+function handlePrice(price) {
+  if (!Number.isFinite(price) || price <= 0) return;
+  currentPrice = price;
+  $("price").textContent = money(price);
+
+  const now = Date.now();
+  const minute = Math.floor(now/60000)*60000;
+
+  if (!currentCandle || currentCandle.time !== minute) {
+    if (currentCandle) {
+      candles.push(currentCandle);
+      candles = candles.slice(-500);
+      const a = getAnalysis();
+      if (a) recordSignal(a, currentCandle.close, currentCandle.time);
+      saveData();
+      updateIndicators();
+      updateResults();
+      drawChart();
+    }
+    currentCandle = {time:minute, open:price, high:price, low:price, close:price};
+  } else {
+    currentCandle.high = Math.max(currentCandle.high,price);
+    currentCandle.low = Math.min(currentCandle.low,price);
+    currentCandle.close = price;
+  }
+  drawChart();
+}
+
+function connect() {
+  clearTimeout(reconnectTimer);
+  $("connection").textContent = "Connecting to Coinbase...";
+  $("connection").className = "yellow";
+
+  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+  socket.onopen = () => {
+    $("connection").textContent = "Live connection";
+    $("connection").className = "green";
+    socket.send(JSON.stringify({
+      type:"subscribe",
+      product_ids:["BTC-USD"],
+      channels:["ticker"]
+    }));
+  };
+  socket.onmessage = event => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "ticker" && msg.product_id === "BTC-USD") {
+        handlePrice(Number(msg.price));
+      }
+    } catch(e) {}
+  };
+  socket.onerror = () => socket.close();
+  socket.onclose = () => {
+    $("connection").textContent = "Disconnected — reconnecting...";
+    $("connection").className = "red";
+    reconnectTimer = setTimeout(connect,3000);
+  };
+}
+
+function updateClock() {
+  const now = Date.now();
+  const remaining = 15*60*1000 - (now % (15*60*1000));
+  const mins = Math.floor(remaining/60000);
+  const secs = Math.floor((remaining%60000)/1000);
+  $("countdown").textContent = String(mins).padStart(2,"0")+":"+String(secs).padStart(2,"0");
+}
+
+function clearHistory() {
+  if (!confirm("Clear saved signal history and results?")) return;
+  signals = [];
+  saveData();
+  renderHistory();
+  renderResults();
+}
+
+renderHistory();
+renderResults();
+updateIndicators();
+drawChart();
 connect();
-updateTimer();
-setInterval(updateTimer, 1000);
+setInterval(updateClock,1000);
+setInterval(updateResults,10000);
+window.addEventListener("resize",drawChart);
+updateClock();
 </script>
-
 </body>
 </html>
