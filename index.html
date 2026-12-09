@@ -1,11 +1,10 @@
 
-<!
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC 15-Min Dashboard</title>
+<title>BTC Advanced 15-Min Dashboard</title>
 <style>
 body {
   margin: 0;
@@ -23,48 +22,68 @@ h1 { color: #f5a623; }
   border-radius: 14px;
   max-width: 420px;
 }
-.price {
-  font-size: 34px;
-  font-weight: bold;
-  margin: 12px;
-}
+.price { font-size: 34px; font-weight: bold; margin: 12px; }
 .label { color: #aab6c8; }
 #connection { color: #ffcc66; }
 #timer { font-size: 30px; font-weight: bold; }
+#signal { font-size: 28px; }
 .warning { color: #ffcc66; font-size: 13px; }
+.stat { margin: 12px; font-size: 17px; }
+.green { color: #55dd88; }
+.red { color: #ff6868; }
 </style>
 </head>
 <body>
-<h1>₿ BTC 15-Min Dashboard</h1>
+
+<h1>₿ BTC Advanced Dashboard</h1>
+
 <div class="card">
-  <div class="label">Bitcoin price (Coinbase BTC/USD)</div>
+  <div class="label">Bitcoin Price (Coinbase BTC/USD)</div>
   <div class="price" id="price">Connecting...</div>
   <div id="connection">Connecting to live data...</div>
 </div>
+
 <div class="card">
-  <div class="label">15-minute countdown</div>
+  <div class="label">15-Minute Countdown</div>
   <div id="timer">15:00</div>
 </div>
+
 <div class="card">
-  <div class="label">Trading signal</div>
-  <h2 id="signal">Not active yet</h2>
-  <div class="warning">No UP or DOWN prediction is being made.</div>
+  <div class="label">ADVANCED TRADING SIGNAL</div>
+  <h2 id="signal">COLLECTING DATA</h2>
+  <div id="reason">Waiting for market data...</div>
 </div>
+
+<div class="card">
+  <h3>Technical Analysis</h3>
+  <div class="stat">EMA 9: <span id="ema9">--</span></div>
+  <div class="stat">EMA 21: <span id="ema21">--</span></div>
+  <div class="stat">5-Min Momentum: <span id="momentum">--</span></div>
+  <div class="stat">Volatility: <span id="volatility">--</span></div>
+  <div class="stat">1-Min Candles: <span id="samples">0 / 21</span></div>
+</div>
+
 <p class="warning">
-Coinbase BTC/USD spot price may differ from the official
-settlement reference used by Kalshi. Check each contract's rules.
+Experimental technical indicators only. Not guaranteed to predict future prices.
 </p>
+
 <script>
-const priceElement = document.getElementById("price");
-const connectionElement = document.getElementById("connection");
+const $ = id => document.getElementById(id);
+
 let socket;
+let latestPrice = null;
+let minuteBucket = null;
+let candles = [];
 
 function connect() {
-  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+  socket = new WebSocket(
+    "wss://ws-feed.exchange.coinbase.com"
+  );
 
   socket.onopen = () => {
-    connectionElement.textContent = "Live connection";
-    connectionElement.style.color = "#55dd88";
+    $("connection").textContent = "Live connection";
+    $("connection").style.color = "#55dd88";
+
     socket.send(JSON.stringify({
       type: "subscribe",
       product_ids: ["BTC-USD"],
@@ -72,32 +91,132 @@ function connect() {
     }));
   };
 
-  socket.onmessage = (event) => {
+  socket.onmessage = event => {
     const data = JSON.parse(event.data);
-    if (data.type === "ticker" && data.price) {
-      priceElement.textContent = "$" +
-        Number(data.price).toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-    }
+
+    if (data.type !== "ticker" || !data.price) return;
+
+    latestPrice = Number(data.price);
+
+    $("price").textContent =
+      "$" + latestPrice.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+    recordPrice();
   };
 
   socket.onclose = () => {
-    connectionElement.textContent = "Reconnecting...";
+    $("connection").textContent = "Reconnecting...";
     setTimeout(connect, 3000);
   };
 
   socket.onerror = () => {
-    connectionElement.textContent = "Connection issue";
+    $("connection").textContent = "Connection issue";
   };
+}
+
+function recordPrice() {
+  if (!latestPrice) return;
+
+  const bucket = Math.floor(Date.now() / 60000);
+
+  if (minuteBucket === null) {
+    minuteBucket = bucket;
+    return;
+  }
+
+  if (bucket !== minuteBucket) {
+    candles.push(latestPrice);
+
+    if (candles.length > 100) candles.shift();
+
+    minuteBucket = bucket;
+    analyze();
+  }
+}
+
+function calculateEMA(values, period) {
+  if (values.length < period) return null;
+
+  const multiplier = 2 / (period + 1);
+  let ema = values.slice(0, period)
+    .reduce((a, b) => a + b, 0) / period;
+
+  for (let i = period; i < values.length; i++) {
+    ema = values[i] * multiplier +
+          ema * (1 - multiplier);
+  }
+
+  return ema;
+}
+
+function analyze() {
+  $("samples").textContent =
+    Math.min(candles.length, 21) + " / 21";
+
+  if (candles.length < 21) {
+    $("signal").textContent = "COLLECTING DATA";
+    $("reason").textContent =
+      "Need 21 one-minute price samples before analysis.";
+    return;
+  }
+
+  const ema9 = calculateEMA(candles, 9);
+  const ema21 = calculateEMA(candles, 21);
+
+  const oldPrice = candles[candles.length - 6];
+  const currentPrice = candles[candles.length - 1];
+
+  const momentum =
+    ((currentPrice - oldPrice) / oldPrice) * 100;
+
+  const returns = [];
+
+  for (let i = candles.length - 14; i < candles.length; i++) {
+    returns.push(
+      Math.abs((candles[i] - candles[i - 1]) /
+      candles[i - 1]) * 100
+    );
+  }
+
+  const volatility =
+    returns.reduce((a, b) => a + b, 0) / returns.length;
+
+  $("ema9").textContent = "$" + ema9.toFixed(2);
+  $("ema21").textContent = "$" + ema21.toFixed(2);
+  $("momentum").textContent = momentum.toFixed(4) + "%";
+  $("volatility").textContent = volatility.toFixed(4) + "%";
+
+  let signal = "WAIT";
+  let reason = "Mixed or insufficient market conditions.";
+
+  if (volatility > 0.25) {
+    reason = "Volatility is elevated. Avoid a directional signal.";
+  } else if (ema9 > ema21 && momentum > 0.03) {
+    signal = "UP";
+    reason = "EMA 9 above EMA 21 and positive momentum.";
+  } else if (ema9 < ema21 && momentum < -0.03) {
+    signal = "DOWN";
+    reason = "EMA 9 below EMA 21 and negative momentum.";
+  }
+
+  $("signal").textContent = signal;
+  $("signal").className =
+    signal === "UP" ? "green" :
+    signal === "DOWN" ? "red" : "";
+
+  $("reason").textContent = reason;
 }
 
 function updateTimer() {
   const remaining = 900000 - (Date.now() % 900000);
+
   const minutes = Math.floor(remaining / 60000);
   const seconds = Math.floor((remaining % 60000) / 1000);
-  document.getElementById("timer").textContent =
+
+  $("timer").textContent =
     String(minutes).padStart(2, "0") + ":" +
     String(seconds).padStart(2, "0");
 }
@@ -106,85 +225,6 @@ connect();
 updateTimer();
 setInterval(updateTimer, 1000);
 </script>
-</body>
-</html>
-b6c8; }
-#connection { color: #ffcc66; }
-#timer { font-size: 30px; font-weight: bold; }
-.warning { color: #ffcc66; font-size: 13px; }
-</style>
-</head>
-<body>
-<h1>₿ BTC 15-Min Dashboard</h1>
-<div class="card">
-  <div class="label">Bitcoin price (Coinbase BTC/USD)</div>
-  <div class="price" id="price">Connecting...</div>
-  <div id="connection">Connecting to live data...</div>
-</div>
-<div class="card">
-  <div class="label">15-minute countdown</div>
-  <div id="timer">15:00</div>
-</div>
-<div class="card">
-  <div class="label">Trading signal</div>
-  <h2 id="signal">Not active yet</h2>
-  <div class="warning">No UP or DOWN prediction is being made.</div>
-</div>
-<p class="warning">
-Coinbase BTC/USD spot price may differ from the official
-settlement reference used by Kalshi. Check each contract's rules.
-</p>
-<script>
-const priceElement = document.getElementById("price");
-const connectionElement = document.getElementById("connection");
-let socket;
 
-function connect() {
-  socket = new WebSocket("wss://ws-feed.exchange.coinbase.com");
-
-  socket.onopen = () => {
-    connectionElement.textContent = "Live connection";
-    connectionElement.style.color = "#55dd88";
-    socket.send(JSON.stringify({
-      type: "subscribe",
-      product_ids: ["BTC-USD"],
-      channels: ["ticker"]
-    }));
-  };
-
-  socket.onmessage = (event) => {
-    const data = JSON.parse(event.data);
-    if (data.type === "ticker" && data.price) {
-      priceElement.textContent = "$" +
-        Number(data.price).toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-    }
-  };
-
-  socket.onclose = () => {
-    connectionElement.textContent = "Reconnecting...";
-    setTimeout(connect, 3000);
-  };
-
-  socket.onerror = () => {
-    connectionElement.textContent = "Connection issue";
-  };
-}
-
-function updateTimer() {
-  const remaining = 900000 - (Date.now() % 900000);
-  const minutes = Math.floor(remaining / 60000);
-  const seconds = Math.floor((remaining % 60000) / 1000);
-  document.getElementById("timer").textContent =
-    String(minutes).padStart(2, "0") + ":" +
-    String(seconds).padStart(2, "0");
-}
-
-connect();
-updateTimer();
-setInterval(updateTimer, 1000);
-</script>
 </body>
 </html>
