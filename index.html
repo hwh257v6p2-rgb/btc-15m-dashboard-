@@ -4,147 +4,242 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kalshi BTC 15-Min Analyzer</title>
+<title>Live Kalshi BTC 15-Min Dashboard</title>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;background:#10141d;color:#fff;
-  font-family:Arial,sans-serif
-}
-.container{max-width:600px;margin:auto}
-h1{font-size:25px;margin-bottom:5px}
-.sub{color:#9ba7ba;margin-bottom:22px}
-.card{
-  background:#1b2331;border:1px solid #303b4e;
-  border-radius:14px;padding:18px;margin-bottom:15px
-}
-label{display:block;color:#b9c5d6;margin:14px 0 7px}
-input{
-  width:100%;padding:14px;border-radius:8px;
-  border:1px solid #46536a;background:#101722;
-  color:white;font-size:18px
-}
-button{
-  width:100%;padding:15px;border:0;border-radius:9px;
-  background:#26c281;color:#07140e;font-size:17px;
-  font-weight:bold;margin-top:17px
-}
-.price{font-size:32px;font-weight:bold;margin:8px 0}
-.result{font-size:25px;font-weight:bold;margin-top:12px}
-.muted{color:#9ba7ba;font-size:13px;line-height:1.5}
+body{margin:0;padding:18px;background:#10141d;color:#fff;font-family:Arial,sans-serif}
+.container{max-width:650px;margin:auto}
+h1{font-size:24px}
+h3{margin-top:0}
+.card{background:#1b2331;border:1px solid #303b4e;border-radius:14px;padding:17px;margin-bottom:15px}
+.sub,.muted{color:#9ba7ba;font-size:13px;line-height:1.5}
+.price{font-size:30px;font-weight:bold;margin:8px 0}
+label{display:block;color:#b9c5d6;margin:13px 0 7px}
+input{width:100%;padding:13px;border-radius:8px;border:1px solid #46536a;background:#101722;color:white;font-size:16px}
+button{width:100%;padding:14px;border:0;border-radius:9px;background:#26c281;color:#07140e;font-size:16px;font-weight:bold;margin-top:14px}
+.quote{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.quote div{background:#101722;padding:12px;border-radius:9px}
+.quote strong{display:block;font-size:20px;margin-top:5px}
 .green{color:#35d995}
 .red{color:#ff7070}
 .yellow{color:#ffd166}
+.market{border-top:1px solid #303b4e;padding-top:14px;margin-top:14px}
 </style>
 </head>
 <body>
 <div class="container">
 
-<h1>₿ Kalshi BTC 15-Min Analyzer</h1>
-<div class="sub">Bitcoin target-price contract tracker</div>
+<h1>₿ Kalshi BTC 15-Min Dashboard</h1>
+<p class="sub">Live public Kalshi market data</p>
 
 <div class="card">
-  <div class="muted">KALSHI MARKET TARGET</div>
+  <h3>Kalshi market connection</h3>
+  <div class="muted">Event ticker</div>
+  <p><strong id="eventTicker">KXBTC15M-26DEC082100</strong></p>
+  <div id="connection" class="yellow">Connecting...</div>
+  <div id="lastUpdated" class="muted"></div>
+  <div id="markets">Waiting for market data...</div>
+  <button onclick="loadMarket()">REFRESH NOW</button>
+  <p class="muted">Automatically refreshes every 15 seconds. Public REST prices may be delayed.</p>
+</div>
+
+<div class="card">
+  <h3>Bitcoin target analyzer</h3>
+  <div class="muted">Market target</div>
   <div class="price" id="targetDisplay">$47,419.69</div>
-  <label>Enter your market target ($)</label>
+  <label>Enter market target ($)</label>
   <input id="target" type="number" step="0.01" value="47419.69">
-</div>
 
-<div class="card">
-  <h3>CF Benchmarks price data</h3>
-  <p class="muted">Enter the official CF Benchmarks 60-second average when available.</p>
+  <label>Current CF Benchmarks 60-second average ($)</label>
+  <input id="current" type="number" step="0.01" placeholder="Enter verified index average">
 
-  <label>Current / latest 60-second average ($)</label>
-  <input id="current" type="number" step="0.01" placeholder="Enter index average">
-
-  <label>Expiration 60-second average ($)</label>
+  <label>Expiration CF Benchmarks 60-second average ($)</label>
   <input id="final" type="number" step="0.01" placeholder="Enter at settlement">
-  
-  <button onclick="analyze()">CHECK MARKET</button>
 
-  <div class="result" id="result">WAITING FOR DATA</div>
-  <p class="muted" id="explanation">Enter the official index average to compare it with the target.</p>
+  <button onclick="analyze()">CHECK MARKET</button>
+  <div class="price" id="result">WAITING FOR DATA</div>
+  <p class="muted" id="explanation">Enter verified index data to compare it with the target.</p>
 </div>
 
 <div class="card">
-  <h3>15-minute market timer</h3>
+  <h3>15-minute timer</h3>
   <label>Market expiration time (your local time)</label>
   <input id="expiry" type="datetime-local">
   <div class="price" id="timer">--:--</div>
-  <p class="muted">Set the expiration time shown in Kalshi.</p>
 </div>
 
 <div class="card">
   <h3>Important</h3>
   <p class="muted">
-    This dashboard does not connect to the official CF Benchmarks feed or Kalshi.
-    Enter verified index data manually. A current price is not a prediction of
-    the final settlement value. The final result must follow the exact market rules.
-    Do not use this as a real-money trading signal.
+    Kalshi prices are market quotes, not Bitcoin index prices.
+    This dashboard does not connect to the official CF Benchmarks feed
+    and does not place trades. Check the market rules for the exact
+    settlement calculation. Do not treat these quotes as a trading signal.
   </p>
 </div>
 
 </div>
 
 <script>
+const API="https://external-api.kalshi.com/trade-api/v2";
+const EVENT="KXBTC15M-26DEC082100";
+
+function dollars(value){
+  if(value===null||value===undefined||value==="") return "—";
+  const n=Number(value);
+  return Number.isFinite(n) ? "$"+n.toFixed(2) : "—";
+}
+
+async function loadMarket(){
+  const connection=document.getElementById("connection");
+  const marketsBox=document.getElementById("markets");
+
+  connection.textContent="Connecting to Kalshi...";
+  connection.className="yellow";
+
+  try{
+    const response=await fetch(
+      API+"/events/"+encodeURIComponent(EVENT)+"?with_nested_markets=true",
+      {cache:"no-store"}
+    );
+
+    if(!response.ok){
+      throw new Error("Kalshi returned HTTP "+response.status);
+    }
+
+    const data=await response.json();
+    const event=data.event||{};
+    const markets=event.markets||data.markets||[];
+
+    if(!markets.length){
+      throw new Error("No markets were returned for this event.");
+    }
+
+    marketsBox.innerHTML="";
+
+    markets.forEach(m=>{
+      const card=document.createElement("div");
+      card.className="market";
+
+      const title=document.createElement("h3");
+      title.textContent=m.title||m.ticker||"Market";
+      card.appendChild(title);
+
+      const ticker=document.createElement("p");
+      ticker.className="muted";
+      ticker.textContent="Ticker: "+(m.ticker||"Unavailable")+
+        " · Status: "+(m.status||"Unknown");
+      card.appendChild(ticker);
+
+      const quotes=document.createElement("div");
+      quotes.className="quote";
+
+      const yes=document.createElement("div");
+      const yesLabel=document.createElement("span");
+      yesLabel.className="muted";
+      yesLabel.textContent=m.yes_sub_title||"YES";
+      const yesValue=document.createElement("strong");
+      yesValue.textContent=dollars(m.yes_bid_dollars)+" / "+dollars(m.yes_ask_dollars);
+      const yesNote=document.createElement("span");
+      yesNote.className="muted";
+      yesNote.textContent="Bid / Ask";
+      yes.append(yesLabel,yesValue,yesNote);
+
+      const no=document.createElement("div");
+      const noLabel=document.createElement("span");
+      noLabel.className="muted";
+      noLabel.textContent=m.no_sub_title||"NO";
+      const noValue=document.createElement("strong");
+      noValue.textContent=dollars(m.no_bid_dollars)+" / "+dollars(m.no_ask_dollars);
+      const noNote=document.createElement("span");
+      noNote.className="muted";
+      noNote.textContent="Bid / Ask";
+      no.append(noLabel,noValue,noNote);
+
+      quotes.append(yes,no);
+      card.appendChild(quotes);
+
+      const last=document.createElement("p");
+      last.className="muted";
+      last.textContent="Last traded price: "+dollars(m.last_price_dollars);
+      card.appendChild(last);
+
+      marketsBox.appendChild(card);
+    });
+
+    connection.textContent="Connected to Kalshi";
+    connection.className="green";
+    document.getElementById("lastUpdated").textContent=
+      "Last updated: "+new Date().toLocaleTimeString();
+
+  }catch(error){
+    connection.textContent="Connection problem";
+    connection.className="red";
+    marketsBox.textContent=error.message+
+      ". Check the event ticker or try again. If this is a browser access restriction, we may need another connection method.";
+  }
+}
+
 const targetInput=document.getElementById("target");
 
 function money(n){
- return Number(n).toLocaleString("en-US",{
-  style:"currency",currency:"USD"
- });
+  return Number(n).toLocaleString("en-US",{
+    style:"currency",currency:"USD"
+  });
 }
 
 targetInput.addEventListener("input",()=>{
- document.getElementById("targetDisplay").textContent=
-  money(Number(targetInput.value)||0);
+  document.getElementById("targetDisplay").textContent=
+    money(Number(targetInput.value)||0);
 });
 
 function analyze(){
- const target=Number(document.getElementById("target").value);
- const current=document.getElementById("current").value;
- const final=document.getElementById("final").value;
- const result=document.getElementById("result");
- const explanation=document.getElementById("explanation");
+  const target=Number(targetInput.value);
+  const current=document.getElementById("current").value;
+  const final=document.getElementById("final").value;
+  const result=document.getElementById("result");
+  const explanation=document.getElementById("explanation");
 
- if(!target||current===""){
-  result.textContent="WAITING FOR DATA";
-  explanation.textContent="Enter a target and official index average.";
-  return;
- }
+  if(!target||current===""){
+    result.textContent="WAITING FOR DATA";
+    explanation.textContent="Enter a target and verified index average.";
+    return;
+  }
 
- const price=Number(current);
- const difference=price-target;
+  const price=Number(current);
 
- if(final!==""){
-  const finalPrice=Number(final);
-  result.textContent=finalPrice>target?"ABOVE TARGET":"AT OR BELOW TARGET";
-  result.className="result "+(finalPrice>target?"green":"red");
-  explanation.textContent=
-   "Final average: "+money(finalPrice)+
-   ". Difference from target: "+money(finalPrice-target)+
-   ". Check the exact contract wording for the payout.";
- }else{
-  result.textContent=price>target?"CURRENTLY ABOVE":"CURRENTLY AT OR BELOW";
-  result.className="result "+(price>target?"green":"yellow");
-  explanation.textContent=
-   "Current difference: "+money(difference)+
-   ". This is not a prediction of the expiration result.";
- }
+  if(final!==""){
+    const finalPrice=Number(final);
+    result.textContent=finalPrice>target?"ABOVE TARGET":"AT OR BELOW TARGET";
+    result.className="price "+(finalPrice>target?"green":"red");
+    explanation.textContent="Final average: "+money(finalPrice)+
+      ". Difference from target: "+money(finalPrice-target)+
+      ". Check the exact contract rules.";
+  }else{
+    result.textContent=price>target?"CURRENTLY ABOVE":"CURRENTLY AT OR BELOW";
+    result.className="price "+(price>target?"green":"yellow");
+    explanation.textContent="Current difference: "+money(price-target)+
+      ". This does not predict the expiration result.";
+  }
 }
 
 function updateTimer(){
- const value=document.getElementById("expiry").value;
- if(!value){
-  document.getElementById("timer").textContent="--:--";
-  return;
- }
- const seconds=Math.max(0,Math.floor((new Date(value).getTime()-Date.now())/1000));
- const m=Math.floor(seconds/60);
- const s=seconds%60;
- document.getElementById("timer").textContent=
-  String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  const value=document.getElementById("expiry").value;
+  if(!value){
+    document.getElementById("timer").textContent="--:--";
+    return;
+  }
+  const seconds=Math.max(0,Math.floor(
+    (new Date(value).getTime()-Date.now())/1000
+  ));
+  const m=Math.floor(seconds/60);
+  const s=seconds%60;
+  document.getElementById("timer").textContent=
+    String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
 }
+
+loadMarket();
+setInterval(loadMarket,15000);
 setInterval(updateTimer,1000);
 updateTimer();
 </script>
